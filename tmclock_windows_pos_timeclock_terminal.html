@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TMClock | Windows POS and Timeclock Terminal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/br-firma" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"BR Firma"', '"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"BR Firma"', '"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            tmc: {
+              blue: '#1919FF',
+              blueHover: '#1212D6',
+              obsidian: '#0A0A0F',
+              panel: '#111218',
+              surface: '#171922',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Tight negative tracking matching BR Firma and the reference drawer UI */
+    body {
+      font-family: 'BR Firma', 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: -0.024em;
+      background-color: #0A0A0F;
+      color: #FFFFFF;
+    }
+
+    h1, h2, h3, h4, .font-display {
+      letter-spacing: -0.038em;
+    }
+
+    .hero-display {
+      letter-spacing: -0.05em;
+    }
+
+    /* Slow zoom-in Ken Burns motion on the full-bleed background */
+    @keyframes tmclockKenBurns {
+      0% {
+        transform: scale(1.0) translate3d(0, 0, 0);
+      }
+      50% {
+        transform: scale(1.08) translate3d(-1%, -0.8%, 0);
+      }
+      100% {
+        transform: scale(1.13) translate3d(0.6%, -1.4%, 0);
+      }
+    }
+
+    .ken-burns-bg {
+      animation: tmclockKenBurns 26s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+
+    /* Drawer backdrop blur controlled explicitly so it never lingers after close */
+    .drawer-backdrop-active {
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .drawer-panel-active {
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+    }
+
+    /* Custom subtle dark scrollbars for POS grids and logs */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #0D0F14;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #1919FF;
+    }
+
+    /* Clean print styling for receipts and timesheets */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #FFFFFF !important;
+        color: #0A0A0F !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0A0A0F] text-white antialiased selection:bg-[#1919FF] selection:text-white overflow-x-hidden">
+
+  <!-- Full-bleed zoomed-in background layer styled after image_653e26.jpg -->
+  <div id="bg-stage" class="fixed inset-0 z-0 overflow-hidden pointer-events-none bg-[#0A0A0F]">
+    <img
+      src="image_5a59d3.jpg"
+      onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=1920&q=85';"
+      alt="TMClock terminal counter workspace"
+      class="ken-burns-bg w-full h-full object-cover object-center opacity-55"
+    />
+    <div id="bg-vignette" class="absolute inset-0 bg-gradient-to-t from-[#0A0A0F] via-[#0A0A0F]/65 to-[#0A0A0F]/70 transition-all duration-300"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0A0A0F]/80 via-[#0A0A0F]/45 to-[#0A0A0F]/85"></div>
+  </div>
+
+  <!-- Top Windows Terminal Bar -->
+  <header class="no-print relative z-30 border-b border-white/10 bg-[#0A0A0F]/80">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4 min-w-0">
+        <a href="#home" data-route="home" class="nav-trigger inline-flex items-center gap-3 shrink-0 focus:outline-none" aria-label="TMClock Home">
+          <img
+            src="Group 374 (1).png"
+            onerror="this.onerror=null;this.src='https://placehold.co/156x36/1919FF/ffffff?text=cirya';"
+            alt="cirya"
+            class="h-7 sm:h-8 w-auto object-contain select-none"
+          />
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-white">
+            <span class="w-2 h-2 rounded-full bg-[#1919FF]"></span>
+            TMClock POS
+          </span>
+        </a>
+
+        <div id="kiosk-badge" class="hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300">
+          <span id="kiosk-mode-label">WIN11 DESKTOP MODE</span>
+          <span class="text-slate-600">|</span>
+          <span id="nfc-status-label" class="text-emerald-400 font-medium">HID/NFC READY</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div id="header-clock" class="hidden lg:block text-sm font-semibold tabular-nums text-slate-200 pr-2"></div>
+
+        <!-- Toggle split drawer preview mode matching image_653e26.jpg -->
+        <button id="split-view-btn" type="button"
+          class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer">
+          <span>Split UI</span>
+        </button>
+
+        <!-- Instant NFC tap simulation button -->
+        <button id="quick-nfc-btn" type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/10 hover:bg-[#1919FF] border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 18a4 4 0 0 1 0-12" />
+            <path d="M10 20a7 7 0 0 1 0-16" />
+            <path d="M14 22a10 10 0 0 1 0-20" />
+          </svg>
+          <span>Tap Badge</span>
+        </button>
+
+        <!-- Flat shadowless electric blue menu trigger -->
+        <button id="menu-open-btn" type="button" aria-label="Open Navigation Drawer" aria-expanded="false"
+          class="w-11 h-11 rounded-full bg-[#1919FF] hover:bg-[#1212D6] text-white flex items-center justify-center transition-colors cursor-pointer focus:outline-none">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="5" cy="7" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="5" cy="17" r="1.2" fill="currentColor" stroke="none" />
+            <line x1="9.5" y1="7" x2="19" y2="7" />
+            <line x1="9.5" y1="12" x2="19" y2="12" />
+            <line x1="9.5" y1="17" x2="19" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main id="main-workspace" class="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8 transition-all duration-300">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="no-print hidden mb-5 rounded-2xl bg-[#111218]/95 border border-[#1919FF]/60 px-4 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 text-sm">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#1919FF] shrink-0"></span>
+        <span id="toast-message" class="text-white font-medium"></span>
+      </div>
+      <button id="toast-close-btn" type="button" aria-label="Dismiss message" class="text-xs text-slate-400 hover:text-white cursor-pointer">
+        Close
+      </button>
+    </div>
+
+    <!-- ===================================================================
+         01. ZOOMED-IN TERMINAL HOME / LOCK SCREEN VIEW
+    =================================================================== -->
+    <section id="view-home" class="route-view space-y-6">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+
+        <!-- Left Hero Terminal Panel -->
+        <div class="xl:col-span-7 rounded-3xl bg-[#0A0A0F]/75 border border-white/10 p-6 sm:p-10 flex flex-col justify-between min-h-[520px]">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-white mb-6">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span>TERMINAL 01 / ZOOMED-IN LOCK &amp; TIMECLOCK</span>
+            </div>
+
+            <div id="hero-clock" class="hero-display font-display font-extrabold text-5xl sm:text-7xl text-white tabular-nums leading-none mb-2">
+              00:00:00
+            </div>
+            <div id="hero-date" class="text-sm sm:text-base text-slate-300 font-medium mb-8">
+              Sunday, December 6, 2026
+            </div>
+
+            <h1 class="font-display font-bold text-2xl sm:text-4xl text-white leading-tight max-w-xl mb-4">
+              Fast shifts, instant NFC badge taps, and unified register checkout.
+            </h1>
+            <p class="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed mb-8">
+              Built for Windows 11 retail counters, hospitality floors, and studio operations. Tap an NFC or HID badge, enter a staff PIN, or jump straight into the POS register.
+            </p>
+          </div>
+
+          <!-- Active Operator Status Card -->
+          <div class="rounded-2xl bg-[#111218]/90 border border-white/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Current Operator Session</div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span id="active-staff-name" class="font-display font-bold text-lg text-white">No Operator Active</span>
+                <span id="active-staff-badge-pill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300">
+                  LOCKED
+                </span>
+              </div>
+              <div id="active-shift-timer" class="text-xs text-slate-400 tabular-nums">
+                Elapsed Shift: 00h 00m 00s | Status: Ready for PIN or Badge Tap
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="tmclockAction('clock-in')"
+                class="px-4 py-2.5 rounded-full bg-[#1919FF] hover:bg-[#1212D6] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                Clock In
+              </button>
+              <button type="button" onclick="tmclockAction('break-toggle')"
+                class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                Break
+              </button>
+              <button type="button" onclick="tmclockAction('clock-out')"
+                class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-rose-600 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                Clock Out
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Quick PIN Pad & NFC Badge Console -->
+        <div class="xl:col-span-5 rounded-3xl bg-[#0A0A0F]/90 border border-white/12 p-6 sm:p-8 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Quick Access</div>
+                <h2 class="font-display font-bold text-xl text-white">PIN &amp; NFC Badge Entry</h2>
+              </div>
+              <button type="button" onclick="navigateTo('pos')"
+                class="px-3.5 py-2 rounded-full bg-[#1919FF] hover:bg-[#1212D6] text-white text-xs font-semibold transition-colors cursor-pointer">
+                Open POS
+              </button>
+            </div>
+
+            <!-- PIN Display -->
+            <div class="rounded-2xl bg-[#111218] border border-white/10 px-4 py-3.5 mb-4 flex items-center justify-between">
+              <span class="text-xs text-slate-400 font-medium">4-Digit PIN</span>
+              <div id="pin-dots" class="flex items-center gap-2.5 font-mono text-lg tracking-widest text-white">
+                <span>&bull;</span><span>&bull;</span><span>&bull;</span><span>&bull;</span>
+              </div>
+            </div>
+
+            <!-- Numeric Keypad -->
+            <div class="grid grid-cols-3 gap-2.5 mb-5">
+              <button type="button" onclick="appendPin('1')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">1</button>
+              <button type="button" onclick="appendPin('2')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">2</button>
+              <button type="button" onclick="appendPin('3')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">3</button>
+              <button type="button" onclick="appendPin('4')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">4</button>
+              <button type="button" onclick="appendPin('5')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">5</button>
+              <button type="button" onclick="appendPin('6')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">6</button>
+              <button type="button" onclick="appendPin('7')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">7</button>
+              <button type="button" onclick="appendPin('8')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">8</button>
+              <button type="button" onclick="appendPin('9')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">9</button>
+              <button type="button" onclick="clearPin()" class="h-12 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 transition-colors cursor-pointer">Clear</button>
+              <button type="button" onclick="appendPin('0')" class="h-12 rounded-2xl bg-[#14161F] hover:bg-white/15 border border-white/10 font-display font-bold text-lg text-white transition-colors cursor-pointer">0</button>
+              <button type="button" onclick="submitPin()" class="h-12 rounded-2xl bg-[#1919FF] hover:bg-[#1212D6] text-xs font-bold text-white transition-colors cursor-pointer">Unlock</button>
+            </div>
+          </div>
+
+          <!-- Instant Badge Tap Strip (HID USB & Imprivata compatible UIDs) -->
+          <div class="pt-4 border-t border-white/10">
+            <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2.5">
+              Simulate HID USB / Imprivata Badge Tap
+            </div>
+            <div id="home-badge-list" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         02. TIMECLOCK AND SHIFTS VIEW
+    =================================================================== -->
+    <section id="view-timeclock" class="route-view hidden space-y-6">
+      <div class="rounded-3xl bg-[#0A0A0F]/85 border border-white/10 p-6 sm:p-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-[#1919FF] mb-1">02 / Timeclock and Shifts</div>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">Live Shift Log and Timesheets</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="exportTimesheetCSV()"
+              class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer">
+              Export CSV
+            </button>
+            <button type="button" onclick="exportTimesheetJSON()"
+              class="px-4 py-2.5 rounded-full bg-[#1919FF] hover:bg-[#1212D6] text-xs font-semibold text-white transition-colors cursor-pointer">
+              Export JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- Shift Note Input -->
+        <div class="mb-6 flex flex-col sm:flex-row gap-3">
+          <input id="shift-note-input" type="text" placeholder="Add shift handoff note or register count memo..."
+            class="flex-1 rounded-2xl bg-[#111218] border border-white/12 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#1919FF]" />
+          <button type="button" onclick="saveShiftNote()"
+            class="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-semibold text-white transition-colors cursor-pointer">
+            Attach Note
+          </button>
+        </div>
+
+        <!-- Shift Log Table -->
+        <div class="overflow-x-auto rounded-2xl border border-white/10 bg-[#111218]/90">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
+                <th class="py-3.5 px-4">Operator</th>
+                <th class="py-3.5 px-4">Badge UID</th>
+                <th class="py-3.5 px-4">Clock In</th>
+                <th class="py-3.5 px-4">Break</th>
+                <th class="py-3.5 px-4">Clock Out</th>
+                <th class="py-3.5 px-4">Status</th>
+                <th class="py-3.5 px-4">Shift Note</th>
+              </tr>
+            </thead>
+            <tbody id="shift-table-body" class="divide-y divide-white/10"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         03. POS REGISTER VIEW
+    =================================================================== -->
+    <section id="view-pos" class="route-view hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Catalog & Modifiers -->
+        <div class="lg:col-span-7 rounded-3xl bg-[#0A0A0F]/85 border border-white/10 p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-[#1919FF] mb-1">03 / POS Register</div>
+              <h2 class="font-display font-bold text-2xl text-white">Counter Item Grid</h2>
+            </div>
+
+            <!-- Category Filter Pills -->
+            <div id="pos-category-tabs" class="flex flex-wrap gap-1.5">
+              <button type="button" data-pos-cat="All" class="pos-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#1919FF] text-white cursor-pointer">All</button>
+              <button type="button" data-pos-cat="Drinks" class="pos-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:text-white cursor-pointer">Drinks</button>
+              <button type="button" data-pos-cat="Snacks" class="pos-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:text-white cursor-pointer">Snacks</button>
+              <button type="button" data-pos-cat="Meals" class="pos-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:text-white cursor-pointer">Meals</button>
+              <button type="button" data-pos-cat="Merch" class="pos-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:text-white cursor-pointer">Merch</button>
+            </div>
+          </div>
+
+          <!-- Modifier Selector -->
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-xs text-slate-400 font-semibold mr-1">Modifier:</span>
+            <button type="button" data-mod="Standard" class="pos-mod-btn px-3 py-1 rounded-full text-xs font-semibold bg-[#1919FF] text-white cursor-pointer">Standard</button>
+            <button type="button" data-mod="Oat / Extra Shot" class="pos-mod-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:text-white cursor-pointer">Oat / Extra Shot</button>
+            <button type="button" data-mod="To-Go Wrap" class="pos-mod-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:text-white cursor-pointer">To-Go Wrap</button>
+            <button type="button" data-mod="Gift Bag" class="pos-mod-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:text-white cursor-pointer">Gift Bag</button>
+          </div>
+
+          <!-- Product Grid -->
+          <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5"></div>
+        </div>
+
+        <!-- Right Live Ticket & Tender Drawer -->
+        <div class="lg:col-span-5 rounded-3xl bg-[#0A0A0F]/90 border border-white/12 p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-white/10 pb-4">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Active Order Ticket</div>
+              <h3 class="font-display font-bold text-xl text-white">Register Checkout</h3>
+            </div>
+            <button type="button" onclick="clearCart()" class="text-xs font-semibold text-slate-400 hover:text-white cursor-pointer">
+              Clear Cart
+            </button>
+          </div>
+
+          <div id="cart-items-list" class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+            <p class="text-sm text-slate-400 py-6 text-center">No items in current order.</p>
+          </div>
+
+          <!-- Discount & Tip Controls -->
+          <div class="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+            <div>
+              <label for="discount-select" class="block text-xs text-slate-400 mb-1">Discount</label>
+              <select id="discount-select" onchange="renderCart()"
+                class="w-full rounded-xl bg-[#111218] border border-white/12 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#1919FF]">
+                <option value="0">None (0%)</option>
+                <option value="0.10">Staff / Regular (10%)</option>
+                <option value="0.15">Promo Bundle (15%)</option>
+              </select>
+            </div>
+            <div>
+              <label for="tip-select" class="block text-xs text-slate-400 mb-1">Tip Preset</label>
+              <select id="tip-select" onchange="renderCart()"
+                class="w-full rounded-xl bg-[#111218] border border-white/12 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#1919FF]">
+                <option value="0">No Tip ($0.00)</option>
+                <option value="0.15">15% Counter</option>
+                <option value="0.20">20% Counter</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Totals -->
+          <div class="space-y-1.5 text-sm border-t border-white/10 pt-4 tabular-nums">
+            <div class="flex justify-between text-slate-400"><span>Subtotal</span><span id="cart-subtotal">$0.00</span></div>
+            <div class="flex justify-between text-slate-400"><span>Discount</span><span id="cart-discount">-$0.00</span></div>
+            <div class="flex justify-between text-slate-400"><span>Tax (8.25%)</span><span id="cart-tax">$0.00</span></div>
+            <div class="flex justify-between text-slate-400"><span>Tip</span><span id="cart-tip">$0.00</span></div>
+            <div class="flex justify-between font-display font-bold text-lg text-white pt-2 border-t border-white/10">
+              <span>Total Due</span><span id="cart-total">$0.00</span>
+            </div>
+          </div>
+
+          <!-- Tender Buttons -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <button type="button" onclick="checkoutOrder('Cash')" class="py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors cursor-pointer">Cash</button>
+            <button type="button" onclick="checkoutOrder('Card')" class="py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors cursor-pointer">Card</button>
+            <button type="button" onclick="checkoutOrder('NFC Tap')" class="py-3 rounded-2xl bg-[#1919FF] hover:bg-[#1212D6] text-xs font-bold text-white transition-colors cursor-pointer">NFC Tap</button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         04. ORDERS AND RECEIPTS VIEW
+    =================================================================== -->
+    <section id="view-orders" class="route-view hidden space-y-6">
+      <div class="rounded-3xl bg-[#0A0A0F]/85 border border-white/10 p-6 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-[#1919FF] mb-1">04 / Orders and Receipts</div>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">Completed Orders and Printable Receipts</h2>
+          </div>
+          <button type="button" onclick="window.print()"
+            class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer">
+            Print Receipt Log
+          </button>
+        </div>
+
+        <div id="orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         05. STAFF AND NFC BADGES VIEW
+    =================================================================== -->
+    <section id="view-staff" class="route-view hidden space-y-6">
+      <div class="rounded-3xl bg-[#0A0A0F]/85 border border-white/10 p-6 sm:p-8">
+        <div class="mb-6">
+          <div class="text-xs font-bold uppercase tracking-wider text-[#1919FF] mb-1">05 / Staff and NFC Badges</div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">HID USB and Imprivata Badge Directory</h2>
+          <p class="text-sm text-slate-400 mt-1">Select any badge below to simulate an immediate hardware reader tap.</p>
+        </div>
+
+        <div id="staff-directory-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         06. WINDOWS KIOSK AND EXPORT VIEW
+    =================================================================== -->
+    <section id="view-kiosk" class="route-view hidden space-y-6">
+      <div class="rounded-3xl bg-[#0A0A0F]/85 border border-white/10 p-6 sm:p-8 space-y-6">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-[#1919FF] mb-1">06 / Windows Kiosk and Export</div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">Windows 11 Assigned Access, NFC Reader and Backup</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="rounded-2xl bg-[#111218] border border-white/10 p-5 space-y-3">
+            <h3 class="font-display font-bold text-lg text-white">Windows 11 Kiosk Lock</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Toggle full-screen counter lock mode and dim ambient background luminance for prolonged shift terminals.
+            </p>
+            <button id="toggle-kiosk-btn" type="button" onclick="toggleKioskMode()"
+              class="px-4 py-2 rounded-full bg-[#1919FF] hover:bg-[#1212D6] text-xs font-semibold text-white cursor-pointer">
+              Toggle Kiosk Lock
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-[#111218] border border-white/10 p-5 space-y-3">
+            <h3 class="font-display font-bold text-lg text-white">HID / Imprivata Reader Test</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Send a diagnostic badge read pulse to verify keyboard wedge and smartcard badge UID parsing.
+            </p>
+            <button type="button" onclick="simulateBadgeTap('HID-8841-A')"
+              class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer">
+              Test Reader Pulse
+            </button>
+          </div>
+
+          <div class="rounded-2xl bg-[#111218] border border-white/10 p-5 space-y-3">
+            <h3 class="font-display font-bold text-lg text-white">Local Storage Backup</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Shifts, PIN sessions, and POS orders persist in browser storage. Reset back to clean default records anytime.
+            </p>
+            <button type="button" onclick="resetDemoState()"
+              class="px-4 py-2 rounded-full bg-white/10 hover:bg-rose-600 text-xs font-semibold text-white cursor-pointer">
+              Reset Terminal Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Slide-Out Navigation Drawer styled after image_653e26.jpg -->
+  <div id="menu-overlay" class="no-print fixed inset-0 z-50 hidden opacity-0 pointer-events-none transition-opacity duration-200" aria-hidden="true">
+    <!-- Backdrop with frosted blur that is cleared on close -->
+    <div id="menu-backdrop" class="drawer-backdrop-active absolute inset-0 bg-[#0A0A0F]/65"></div>
+
+    <!-- Right-hand drawer panel matching image_653e26.jpg -->
+    <aside id="menu-drawer" class="drawer-panel-active absolute top-0 right-0 bottom-0 w-full max-w-md bg-[#0A0A0F]/92 border-l border-white/12 p-7 sm:p-10 flex flex-col justify-between translate-x-full transition-transform duration-250 ease-out">
+      <div>
+        <div class="flex items-center justify-between pb-6 border-b border-white/10">
+          <img
+            src="Group 374 (1).png"
+            onerror="this.onerror=null;this.src='https://placehold.co/148x34/1919FF/ffffff?text=cirya';"
+            alt="cirya"
+            class="h-7 w-auto object-contain select-none"
+          />
+          <button id="menu-close-btn" type="button" aria-label="Close Navigation Drawer"
+            class="w-10 h-10 rounded-full bg-white/10 hover:bg-[#1919FF] text-white flex items-center justify-center transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="mt-7 mb-4 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+          TMClock Directory
+        </div>
+
+        <nav aria-label="Primary TMClock Navigation">
+          <ul class="space-y-3.5">
+            <li>
+              <a href="#home" data-route="home" class="drawer-nav-item flex items-center justify-between text-2xl sm:text-3xl font-display font-bold text-white hover:text-[#1919FF] transition-colors">
+                <span>Terminal Home</span>
+                <span class="text-xs font-sans font-semibold text-slate-500">01</span>
+              </a>
+            </li>
+            <li>
+              <a href="#timeclock" data-route="timeclock" class="drawer-nav-item flex items-center justify-between text-2xl sm:text-3xl font-display font-bold text-white hover:text-[#1919FF] transition-colors">
+                <span>Timeclock &amp; Shifts</span>
+                <span class="text-xs font-sans font-semibold text-slate-500">02</span>
+              </a>
+            </li>
+            <li>
+              <a href="#pos" data-route="pos" class="drawer-nav-item flex items-center justify-between text-2xl sm:text-3xl font-display font-bold text-white hover:text-[#1919FF] transition-colors">
+                <span>POS Register</span>
+                <span class="text-xs font-sans font-semibold text-slate-500">03</span>
+              </a>
+            </li>
+            <li>
+              <a href="#orders" data-route="orders" class="drawer-nav-item flex items-center justify-between text-2xl sm:text-3xl font-display font-bold text-white hover:text-[#1919FF] transition-colors">
+                <span>Orders &amp; Receipts</span>
+                <span class="text-xs font-sans font-semibold text-slate-500">04</span>
+              </a>
+            </li>
+            <li>
+              <a href="#staff" data-route="staff" class="drawer-nav-item flex items-center justify-between text-2xl sm:text-3xl font-display font-bold text-white hover:text-[#1919FF] transition-colors">
+                <span>Staff &amp; NFC Badges</span>
+                <span class="text-xs font-sans font-semibold text-slate-500">05</span>
+              </a>
+            </li>
+            <li>
+              <a href="#kiosk" data-route="kiosk" class="drawer-nav-item flex items-center justify-between text-2xl sm:text-3xl font-display font-bold text-white hover:text-[#1919FF] transition-colors">
+                <span>Windows Kiosk</span>
+                <span class="text-xs font-sans font-semibold text-slate-500">06</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+      <div class="pt-6 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+        <span>TMClock Desktop Terminal</span>
+        <img
+          src="Group 374 (1).png"
+          onerror="this.onerror=null;this.src='https://placehold.co/96x24/1919FF/ffffff?text=cirya';"
+          alt="cirya"
+          class="h-5 w-auto object-contain opacity-90"
+        />
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'tmclock_terminal_state_v1';
+
+    const STAFF_BADGES = [
+      { id: 'STF-101', name: 'Front Counter Lead', role: 'Shift Supervisor', pin: '1111', badgeUid: 'HID-8841-A' },
+      { id: 'STF-102', name: 'Barista & POS Specialist', role: 'Register Operator', pin: '2222', badgeUid: 'IMP-4092-B' },
+      { id: 'STF-103', name: 'Floor Operations Crew', role: 'Floor Associate', pin: '3333', badgeUid: 'HID-7730-C' },
+      { id: 'STF-104', name: 'Inventory & Merch Desk', role: 'Stock Associate', pin: '4444', badgeUid: 'IMP-9125-D' },
+    ];
+
+    const CATALOG_ITEMS = [
+      { id: 'ITM-1', name: 'Signature Espresso', category: 'Drinks', price: 4.50 },
+      { id: 'ITM-2', name: 'Iced Matcha Latte', category: 'Drinks', price: 5.75 },
+      { id: 'ITM-3', name: 'Cold Brew Reserve', category: 'Drinks', price: 5.25 },
+      { id: 'ITM-4', name: 'Butter Croissant', category: 'Snacks', price: 4.25 },
+      { id: 'ITM-5', name: 'Artisan Trail Mix', category: 'Snacks', price: 6.00 },
+      { id: 'ITM-6', name: 'Sourdough Melt', category: 'Meals', price: 11.50 },
+      { id: 'ITM-7', name: 'Harvest Grain Bowl', category: 'Meals', price: 13.00 },
+      { id: 'ITM-8', name: 'Heavyweight Tee', category: 'Merch', price: 28.00 },
+      { id: 'ITM-9', name: 'Insulated Tumbler', category: 'Merch', price: 24.00 },
+    ];
+
+    function defaultState() {
+      const nowIso = new Date().toISOString();
+      return {
+        route: 'home',
+        pinBuffer: '',
+        activeStaffId: 'STF-101',
+        shiftStatus: 'CLOCKED_IN', // CLOCKED_IN | ON_BREAK | CLOCKED_OUT
+        clockInTime: nowIso,
+        breakStartTime: null,
+        accumulatedBreakMs: 0,
+        kioskLocked: false,
+        splitDrawerView: false,
+        posCategory: 'All',
+        posModifier: 'Standard',
+        cart: [
+          { id: 'ITM-1', name: 'Signature Espresso', modifier: 'Standard', price: 4.50, qty: 1 }
+        ],
+        shifts: [
+          {
+            id: 'SHF-901',
+            staffName: 'Front Counter Lead',
+            badgeUid: 'HID-8841-A',
+            clockIn: '08:00 AM',
+            breakSummary: '15m',
+            clockOut: 'Active',
+            status: 'CLOCKED_IN',
+            note: 'Opening till verified at $250.00'
+          },
+          {
+            id: 'SHF-900',
+            staffName: 'Barista & POS Specialist',
+            badgeUid: 'IMP-4092-B',
+            clockIn: '07:30 AM',
+            breakSummary: '30m',
+            clockOut: '03:30 PM',
+            status: 'COMPLETED',
+            note: 'Morning rush completed cleanly'
+          }
+        ],
+        orders: [
+          {
+            id: 'ORD-4021',
+            timestamp: 'Today, 09:14 AM',
+            tender: 'NFC Tap',
+            items: [{ name: 'Iced Matcha Latte', modifier: 'Oat / Extra Shot', price: 5.75, qty: 2 }],
+            total: 12.45
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        return Object.assign(defaultState(), JSON.parse(raw));
+      } catch (err) {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('Storage quota reached; session remains active in memory.');
+      }
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const text = document.getElementById('toast-message');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    document.getElementById('toast-close-btn').addEventListener('click', () => {
+      document.getElementById('toast-banner').classList.add('hidden');
+    });
+
+    // Slide-over drawer open/close with explicit blur teardown so blur never sticks
+    const menuOverlay = document.getElementById('menu-overlay');
+    const menuBackdrop = document.getElementById('menu-backdrop');
+    const menuDrawer = document.getElementById('menu-drawer');
+    const menuOpenBtn = document.getElementById('menu-open-btn');
+    const menuCloseBtn = document.getElementById('menu-close-btn');
+
+    function openMenu() {
+      menuOverlay.classList.remove('hidden', 'pointer-events-none');
+      menuOverlay.classList.add('pointer-events-auto');
+      menuBackdrop.classList.add('drawer-backdrop-active');
+      menuDrawer.classList.add('drawer-panel-active');
+      menuBackdrop.style.backdropFilter = 'blur(18px)';
+      menuBackdrop.style.webkitBackdropFilter = 'blur(18px)';
+      menuDrawer.style.backdropFilter = 'blur(24px)';
+      menuDrawer.style.webkitBackdropFilter = 'blur(24px)';
+      menuOverlay.setAttribute('aria-hidden', 'false');
+      menuOpenBtn.setAttribute('aria-expanded', 'true');
+
+      requestAnimationFrame(() => {
+        menuOverlay.classList.remove('opacity-0');
+        menuOverlay.classList.add('opacity-100');
+        menuDrawer.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeMenu() {
+      menuOverlay.classList.add('opacity-0');
+      menuOverlay.classList.remove('opacity-100');
+      menuDrawer.classList.add('translate-x-full');
+      menuOverlay.setAttribute('aria-hidden', 'true');
+      menuOpenBtn.setAttribute('aria-expanded', 'false');
+
+      // Immediately clear backdrop-filter and hide overlay to prevent sticky blur
+      menuBackdrop.classList.remove('drawer-backdrop-active');
+      menuDrawer.classList.remove('drawer-panel-active');
+      menuBackdrop.style.backdropFilter = 'none';
+      menuBackdrop.style.webkitBackdropFilter = 'none';
+      menuDrawer.style.backdropFilter = 'none';
+      menuDrawer.style.webkitBackdropFilter = 'none';
+      menuOverlay.classList.add('pointer-events-none', 'hidden');
+      menuOverlay.classList.remove('pointer-events-auto');
+    }
+
+    menuOpenBtn.addEventListener('click', openMenu);
+    menuCloseBtn.addEventListener('click', closeMenu);
+    menuBackdrop.addEventListener('click', closeMenu);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeMenu();
+      }
+    });
+
+    // Multi-view router
+    function navigateTo(routeName) {
+      const validRoutes = ['home', 'timeclock', 'pos', 'orders', 'staff', 'kiosk'];
+      const target = validRoutes.includes(routeName) ? routeName : 'home';
+      state.route = target;
+      saveState();
+
+      document.querySelectorAll('.route-view').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `view-${target}`);
+      });
+
+      if (window.location.hash !== `#${target}`) {
+        window.location.hash = `#${target}`;
+      }
+
+      closeMenu();
+      renderAll();
+    }
+
+    document.querySelectorAll('.nav-trigger, .drawer-nav-item').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        const route = el.getAttribute('data-route');
+        if (route) {
+          e.preventDefault();
+          navigateTo(route);
+        }
+      });
+    });
+
+    window.addEventListener('hashchange', () => {
+      const hashRoute = window.location.hash.replace(/^#/, '') || 'home';
+      navigateTo(hashRoute);
+    });
+
+    // Split preview layout toggle matching image_653e26.jpg
+    document.getElementById('split-view-btn').addEventListener('click', () => {
+      state.splitDrawerView = !state.splitDrawerView;
+      saveState();
+      applySplitLayout();
+    });
+
+    function applySplitLayout() {
+      const workspace = document.getElementById('main-workspace');
+      const btn = document.getElementById('split-view-btn');
+      if (state.splitDrawerView) {
+        workspace.classList.add('md:mr-[360px]');
+        btn.classList.add('bg-[#1919FF]', 'border-[#1919FF]');
+      } else {
+        workspace.classList.remove('md:mr-[360px]');
+        btn.classList.remove('bg-[#1919FF]', 'border-[#1919FF]');
+      }
+    }
+
+    // PIN & NFC Badge logic
+    function appendPin(digit) {
+      if (state.pinBuffer.length >= 4) return;
+      state.pinBuffer += digit;
+      renderPinDots();
+      if (state.pinBuffer.length === 4) {
+        submitPin();
+      }
+    }
+
+    function clearPin() {
+      state.pinBuffer = '';
+      renderPinDots();
+    }
+
+    function submitPin() {
+      const matched = STAFF_BADGES.find((s) => s.pin === state.pinBuffer);
+      if (matched) {
+        state.activeStaffId = matched.id;
+        state.shiftStatus = 'CLOCKED_IN';
+        state.clockInTime = new Date().toISOString();
+        state.accumulatedBreakMs = 0;
+        state.breakStartTime = null;
+        state.pinBuffer = '';
+        saveState();
+        renderAll();
+        showToast(`Unlocked terminal for ${matched.name} (${matched.badgeUid}).`);
+      } else {
+        state.pinBuffer = '';
+        renderPinDots();
+        showToast('Invalid PIN. Try 1111, 2222, 3333, or 4444.');
+      }
+    }
+
+    function renderPinDots() {
+      const dotsEl = document.getElementById('pin-dots');
+      const chars = [];
+      for (let i = 0; i < 4; i++) {
+        chars.push(i < state.pinBuffer.length ? '●' : '•');
+      }
+      dotsEl.textContent = chars.join(' ');
+    }
+
+    function simulateBadgeTap(uid) {
+      const matched = STAFF_BADGES.find((s) => s.badgeUid === uid) || STAFF_BADGES[0];
+      state.activeStaffId = matched.id;
+      state.shiftStatus = 'CLOCKED_IN';
+      state.clockInTime = new Date().toISOString();
+      state.accumulatedBreakMs = 0;
+      state.breakStartTime = null;
+      saveState();
+      renderAll();
+      showToast(`NFC/HID badge read (${matched.badgeUid}): ${matched.name} active.`);
+    }
+
+    document.getElementById('quick-nfc-btn').addEventListener('click', () => {
+      const currentIdx = STAFF_BADGES.findIndex((s) => s.id === state.activeStaffId);
+      const nextStaff = STAFF_BADGES[(currentIdx + 1) % STAFF_BADGES.length];
+      simulateBadgeTap(nextStaff.badgeUid);
+    });
+
+    function tmclockAction(action) {
+      const staff = STAFF_BADGES.find((s) => s.id === state.activeStaffId) || STAFF_BADGES[0];
+      const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      if (action === 'clock-in') {
+        state.shiftStatus = 'CLOCKED_IN';
+        state.clockInTime = new Date().toISOString();
+        state.breakStartTime = null;
+        state.accumulatedBreakMs = 0;
+        state.shifts.unshift({
+          id: `SHF-${Math.floor(100 + Math.random() * 899)}`,
+          staffName: staff.name,
+          badgeUid: staff.badgeUid,
+          clockIn: nowLabel,
+          breakSummary: '0m',
+          clockOut: 'Active',
+          status: 'CLOCKED_IN',
+          note: 'Clocked in at TMClock terminal'
+        });
+        showToast(`${staff.name} clocked in at ${nowLabel}.`);
+      } else if (action === 'break-toggle') {
+        if (state.shiftStatus === 'CLOCKED_IN') {
+          state.shiftStatus = 'ON_BREAK';
+          state.breakStartTime = new Date().toISOString();
+          showToast(`${staff.name} started break at ${nowLabel}.`);
+        } else {
+          if (state.breakStartTime) {
+            state.accumulatedBreakMs += Date.now() - new Date(state.breakStartTime).getTime();
+          }
+          state.breakStartTime = null;
+          state.shiftStatus = 'CLOCKED_IN';
+          showToast(`${staff.name} returned from break at ${nowLabel}.`);
+        }
+      } else if (action === 'clock-out') {
+        state.shiftStatus = 'CLOCKED_OUT';
+        if (state.shifts.length > 0 && state.shifts[0].clockOut === 'Active') {
+          state.shifts[0].clockOut = nowLabel;
+          state.shifts[0].status = 'COMPLETED';
+        }
+        showToast(`${staff.name} clocked out at ${nowLabel}.`);
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function saveShiftNote() {
+      const input = document.getElementById('shift-note-input');
+      const noteText = input.value.trim();
+      if (!noteText) {
+        showToast('Enter a shift note before saving.');
+        return;
+      }
+      if (state.shifts.length > 0) {
+        state.shifts[0].note = noteText;
+      }
+      input.value = '';
+      saveState();
+      renderShiftTable();
+      showToast('Shift note attached to current shift log.');
+    }
+
+    // POS Catalog, Cart & Checkout
+    document.querySelectorAll('.pos-cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.posCategory = btn.getAttribute('data-pos-cat');
+        saveState();
+        renderPosCatalog();
+      });
+    });
+
+    document.querySelectorAll('.pos-mod-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.posModifier = btn.getAttribute('data-mod');
+        saveState();
+        renderModifierButtons();
+      });
+    });
+
+    function renderModifierButtons() {
+      document.querySelectorAll('.pos-mod-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-mod') === state.posModifier;
+        btn.classList.toggle('bg-[#1919FF]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-white/10', !active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+    }
+
+    function renderPosCatalog() {
+      document.querySelectorAll('.pos-cat-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-pos-cat') === state.posCategory;
+        btn.classList.toggle('bg-[#1919FF]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-white/10', !active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+
+      const grid = document.getElementById('pos-product-grid');
+      const items = state.posCategory === 'All'
+        ? CATALOG_ITEMS
+        : CATALOG_ITEMS.filter((i) => i.category === state.posCategory);
+
+      grid.innerHTML = items.map((item) => `
+        <button type="button" onclick="addToCart('${item.id}')"
+          class="text-left rounded-2xl bg-[#111218] hover:bg-[#1919FF]/20 border border-white/10 hover:border-[#1919FF] p-4 transition-colors cursor-pointer flex flex-col justify-between min-h-[104px]">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${item.category}</span>
+          <div>
+            <div class="font-display font-bold text-sm sm:text-base text-white">${item.name}</div>
+            <div class="text-xs font-semibold text-slate-300 tabular-nums mt-0.5">$${item.price.toFixed(2)}</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function addToCart(itemId) {
+      const item = CATALOG_ITEMS.find((i) => i.id === itemId);
+      if (!item) return;
+      const existing = state.cart.find((c) => c.id === item.id && c.modifier === state.posModifier);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({
+          id: item.id,
+          name: item.name,
+          modifier: state.posModifier,
+          price: item.price,
+          qty: 1
+        });
+      }
+      saveState();
+      renderCart();
+    }
+
+    function updateQty(index, delta) {
+      if (!state.cart[index]) return;
+      state.cart[index].qty += delta;
+      if (state.cart[index].qty <= 0) {
+        state.cart.splice(index, 1);
+      }
+      saveState();
+      renderCart();
+    }
+
+    function clearCart() {
+      state.cart = [];
+      saveState();
+      renderCart();
+    }
+
+    function renderCart() {
+      const list = document.getElementById('cart-items-list');
+      if (state.cart.length === 0) {
+        list.innerHTML = '<p class="text-sm text-slate-400 py-6 text-center">No items in current order.</p>';
+      } else {
+        list.innerHTML = state.cart.map((item, idx) => `
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-[#111218] border border-white/10 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white truncate">${item.name}</div>
+              <div class="text-xs text-slate-400">${item.modifier} / $${(item.price * item.qty).toFixed(2)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="updateQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">-</button>
+              <span class="w-6 text-center text-xs font-bold tabular-nums">${item.qty}</span>
+              <button type="button" onclick="updateQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">+</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const discRate = parseFloat(document.getElementById('discount-select').value || '0');
+      const tipRate = parseFloat(document.getElementById('tip-select').value || '0');
+      const discountAmt = subtotal * discRate;
+      const taxable = Math.max(0, subtotal - discountAmt);
+      const taxAmt = taxable * 0.0825;
+      const tipAmt = taxable * tipRate;
+      const total = taxable + taxAmt + tipAmt;
+
+      document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
+      document.getElementById('cart-discount').textContent = `-$${discountAmt.toFixed(2)}`;
+      document.getElementById('cart-tax').textContent = `$${taxAmt.toFixed(2)}`;
+      document.getElementById('cart-tip').textContent = `$${tipAmt.toFixed(2)}`;
+      document.getElementById('cart-total').textContent = `$${total.toFixed(2)}`;
+      return total;
+    }
+
+    function checkoutOrder(tenderType) {
+      if (state.cart.length === 0) {
+        showToast('Add at least one item before tender checkout.');
+        return;
+      }
+      const total = renderCart();
+      const orderId = `ORD-${Math.floor(4100 + Math.random() * 5800)}`;
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.orders.unshift({
+        id: orderId,
+        timestamp: `Today, ${timeStr}`,
+        tender: tenderType,
+        items: state.cart.map((c) => ({ ...c })),
+        total
+      });
+      state.cart = [];
+      saveState();
+      renderCart();
+      renderOrders();
+      showToast(`Order ${orderId} settled via ${tenderType} for $${total.toFixed(2)}.`);
+    }
+
+    // Exports & Kiosk controls
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportTimesheetCSV() {
+      const header = 'ShiftID,Operator,BadgeUID,ClockIn,Break,ClockOut,Status,Note\n';
+      const rows = state.shifts.map((s) =>
+        [s.id, s.staffName, s.badgeUid, s.clockIn, s.breakSummary, s.clockOut, s.status, `"${(s.note || '').replace(/"/g, '""')}"`].join(',')
+      ).join('\n');
+      downloadFile('tmclock-timesheet.csv', header + rows, 'text/csv;charset=utf-8;');
+      showToast('Exported tmclock-timesheet.csv.');
+    }
+
+    function exportTimesheetJSON() {
+      downloadFile('tmclock-timesheet.json', JSON.stringify(state.shifts, null, 2), 'application/json');
+      showToast('Exported tmclock-timesheet.json.');
+    }
+
+    function toggleKioskMode() {
+      state.kioskLocked = !state.kioskLocked;
+      saveState();
+      applyKioskMode();
+      showToast(state.kioskLocked ? 'Windows 11 Kiosk Lock enabled.' : 'Windows 11 Kiosk Lock released.');
+    }
+
+    function applyKioskMode() {
+      const label = document.getElementById('kiosk-mode-label');
+      const vignette = document.getElementById('bg-vignette');
+      if (state.kioskLocked) {
+        label.textContent = 'WIN11 KIOSK LOCKED';
+        vignette.classList.remove('from-[#0A0A0F]', 'via-[#0A0A0F]/65');
+        vignette.classList.add('from-[#0A0A0F]', 'via-[#0A0A0F]/85');
+      } else {
+        label.textContent = 'WIN11 DESKTOP MODE';
+        vignette.classList.remove('via-[#0A0A0F]/85');
+        vignette.classList.add('via-[#0A0A0F]/65');
+      }
+    }
+
+    function resetDemoState() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = defaultState();
+      saveState();
+      renderAll();
+      showToast('TMClock terminal state reset to clean defaults.');
+    }
+
+    // Renderers
+    function renderActiveOperator() {
+      const staff = STAFF_BADGES.find((s) => s.id === state.activeStaffId) || STAFF_BADGES[0];
+      document.getElementById('active-staff-name').textContent = staff.name;
+      const pill = document.getElementById('active-staff-badge-pill');
+      pill.textContent = `${state.shiftStatus} / ${staff.badgeUid}`;
+      pill.className = state.shiftStatus === 'CLOCKED_IN'
+        ? 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+        : 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300';
+    }
+
+    function renderShiftTable() {
+      const tbody = document.getElementById('shift-table-body');
+      tbody.innerHTML = state.shifts.map((s) => `
+        <tr class="hover:bg-white/5">
+          <td class="py-3.5 px-4 font-semibold text-white">${s.staffName}</td>
+          <td class="py-3.5 px-4 font-mono text-xs text-slate-300">${s.badgeUid}</td>
+          <td class="py-3.5 px-4 text-slate-300 tabular-nums">${s.clockIn}</td>
+          <td class="py-3.5 px-4 text-slate-300 tabular-nums">${s.breakSummary}</td>
+          <td class="py-3.5 px-4 text-slate-300 tabular-nums">${s.clockOut}</td>
+          <td class="py-3.5 px-4">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#1919FF]/20 text-white border border-[#1919FF]/40">${s.status}</span>
+          </td>
+          <td class="py-3.5 px-4 text-slate-400">${s.note || ''}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderOrders() {
+      const container = document.getElementById('orders-list');
+      container.innerHTML = state.orders.map((ord) => `
+        <article class="rounded-2xl bg-[#111218] border border-white/10 p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+              <span class="font-mono font-bold text-white">${ord.id}</span>
+              <span>${ord.timestamp}</span>
+            </div>
+            <ul class="space-y-1 text-sm text-slate-200 border-y border-white/10 py-3 my-2">
+              ${ord.items.map((it) => `<li class="flex justify-between"><span>${it.qty}x ${it.name}</span><span class="tabular-nums">$${(it.price * it.qty).toFixed(2)}</span></li>`).join('')}
+            </ul>
+          </div>
+          <div class="flex items-center justify-between text-sm font-bold">
+            <span class="text-xs uppercase tracking-wider text-slate-400">${ord.tender}</span>
+            <span class="text-white tabular-nums">$${ord.total.toFixed(2)}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function renderStaffGrid() {
+      const homeBadges = document.getElementById('home-badge-list');
+      homeBadges.innerHTML = STAFF_BADGES.map((s) => `
+        <button type="button" onclick="simulateBadgeTap('${s.badgeUid}')"
+          class="text-left rounded-xl bg-[#111218] hover:bg-[#1919FF]/25 border border-white/10 hover:border-[#1919FF] px-3 py-2 transition-colors cursor-pointer">
+          <div class="text-xs font-bold text-white truncate">${s.name}</div>
+          <div class="text-[11px] font-mono text-slate-400">${s.badgeUid} / PIN ${s.pin}</div>
+        </button>
+      `).join('');
+
+      const staffGrid = document.getElementById('staff-directory-grid');
+      staffGrid.innerHTML = STAFF_BADGES.map((s) => `
+        <div class="rounded-2xl bg-[#111218] border border-white/10 p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="text-xs font-mono text-[#1919FF] font-bold mb-1">${s.badgeUid}</div>
+            <h3 class="font-display font-bold text-lg text-white">${s.name}</h3>
+            <p class="text-xs text-slate-400 mt-0.5">${s.role} / PIN ${s.pin}</p>
+          </div>
+          <button type="button" onclick="simulateBadgeTap('${s.badgeUid}')"
+            class="w-full py-2.5 rounded-full bg-white/10 hover:bg-[#1919FF] text-xs font-bold text-white transition-colors cursor-pointer">
+            Simulate Badge Tap
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function updateClocks() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour12: false });
+      const dateStr = now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      document.getElementById('hero-clock').textContent = timeStr;
+      document.getElementById('hero-date').textContent = dateStr;
+      document.getElementById('header-clock').textContent = `${dateStr}  ${timeStr}`;
+
+      const startMs = state.clockInTime ? new Date(state.clockInTime).getTime() : now.getTime();
+      const activeBreakMs = (state.shiftStatus === 'ON_BREAK' && state.breakStartTime)
+        ? (now.getTime() - new Date(state.breakStartTime).getTime())
+        : 0;
+      const workedSec = Math.max(0, Math.floor((now.getTime() - startMs - state.accumulatedBreakMs - activeBreakMs) / 1000));
+      const hh = String(Math.floor(workedSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((workedSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(workedSec % 60).padStart(2, '0');
+      document.getElementById('active-shift-timer').textContent =
+        `Elapsed Shift: ${hh}h ${mm}m ${ss}s | Status: ${state.shiftStatus}`;
+    }
+
+    function renderAll() {
+      applySplitLayout();
+      applyKioskMode();
+      renderPinDots();
+      renderActiveOperator();
+      renderShiftTable();
+      renderModifierButtons();
+      renderPosCatalog();
+      renderCart();
+      renderOrders();
+      renderStaffGrid();
+      updateClocks();
+    }
+
+    const initialHash = window.location.hash.replace(/^#/, '') || state.route || 'home';
+    navigateTo(initialHash);
+    setInterval(updateClocks, 1000);
+  </script>
+</body>
+</html>
